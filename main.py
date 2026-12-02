@@ -1,4 +1,5 @@
 import numpy as np
+import matplotlib.pyplot as plt
 
 class EKF:
         def __init__(self, dt, vk, sigmav, sigmaw, sigmam, P0 = None):
@@ -72,5 +73,22 @@ class EKF:
         
                 return x_update
 
-ekf = EKF(dt=0.1, vk=1.0, sigmav=0.1, sigmaw=0.1, sigmam=0.1)
+#INITIALIZATION
+dt = 0.1
+T = 40.0
+N = int(T/dt)
+t = np.linspace(0, T, N + 1)    #400 states, 401 stored states
+
+#Control inputs for U-shaped trajectory
+u = np.zeros((N, 2))    #preallocate memory for control inputs
+
+for k in range(N):
+        v = 0.2
+        if 10.0 <= t[k] < 30.0:
+                omega = np.pi / 20.0
+        else:
+                omega = 0.0
+        u[k] = np.array([v, omega])   
+             
+
 
