@@ -70,6 +70,7 @@ class EKF:
                 K = self.P @ self.H.T @ np.linalg.inv(self.H @ self.P @ self.H.T + self.R)
                 
                 x_update = x_new + K @ y
+                x_update[2] = np.arctan2(np.sin(x_update[2]), np.cos(x_update[2]))  #normalize heading angle
                 
                 self.P = (np.eye(3) - K @ self.H) @ self.P @ (np.eye(3) - K @ self.H).T + K @ self.R @ K.T
         
@@ -114,14 +115,17 @@ meas_pts = []
 rng = np.random.default_rng()  #random number generator
 
 for k in range(N):
+        #Control input noise
+        u_meas = u[k] + rng.normal(0, [sigmav, sigmaw])
+        
         #True state propagation
         x_true[k + 1] = ekf.process_model(x_true[k], u[k])
         
         #Dead reckoning propagation
-        x_dr[k + 1] = ekf.process_model(x_dr[k], u[k])
-        
+        x_dr[k + 1] = ekf.process_model(x_dr[k], u_meas)
+
         #EKF prediction step
-        x_pred = ekf.predict(x_ekf[k], u[k])
+        x_pred = ekf.predict(x_ekf[k], u_meas)
         
         if (k + 1) % 5 == 0:  #Measurement update every 5 steps
                 
