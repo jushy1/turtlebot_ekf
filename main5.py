@@ -9,8 +9,8 @@ class EKF:
                 self.vk = vk
                 self.sigmav = sigmav
                 self.sigmaw = sigmaw
-                self.sigmar = sigmar
-                self.sigmab = sigmab
+                self.sigmar = sigmar    #range 
+                self.sigmab = sigmab    #bearing
 
                 # State transition jacobian
                 self.F = np.array([[1, 0, -vk * np.sin(0) * dt],
@@ -50,7 +50,7 @@ class EKF:
                 world_bearing = np.arctan2(dy, dx)
                 b = np.arctan2(np.sin(world_bearing - x[2]), np.cos(world_bearing - x[2]))
 
-                return np.array([np.sqrt(dx**2 + dy**2), b])
+                return np.array([np.sqrt(dx**2 + dy**2), b])    #h- size 2x1 for measurements
 
         def predict(self, x, u):
                 _, _, psi = x   #predict step only needs the heading angle for the jacobians
@@ -90,6 +90,7 @@ class EKF:
         
                 return x_update
 
+
 #INITIALIZATION
 dt = 0.1
 T = 40.0
@@ -117,6 +118,14 @@ x0_est = np.array([0.0, 0.0, np.deg2rad(10.0)])    #initial estimated state
 P0 = np.diag([0.05**2, 0.05**2, np.deg2rad(10.0)**2])          #initial estimation error covariance
 
 ekf = EKF(dt, 0.2, sigmav, sigmaw, sigmar, sigmab, P0)  #Initialize EKF object
+
+z_0 = ekf.measurement_model(np.array([0.0, 0.0, 0.0])) #store initial measurement 
+z_90 = ekf.measurement_model(np.array([0.0, 0.0, np.pi / 2])) #store test meas at 90 deg
+print("Initial measurement (range, bearing): ", z_0) #check initial measurement
+print("Test measurement at 90 deg (range, bearing): ", z_90) #check test measurement
+
+P_hist = np.zeros((N + 1, 3, 3))   #preallocate memory for estimation error covariance history
+P_hist[0] = ekf.P.copy()        #initial estimation error covariance 
 
 x_true = np.zeros((N + 1, 3))   #preallocate memory for true states           
 x_dr = np.zeros((N + 1, 3))     #preallocate memory for dead reckoning states
@@ -153,11 +162,16 @@ for k in range(N):
         
                 #EKF update step
                 x_ekf[k + 1] = ekf.update(x_pred, z)
-        
+                P_hist[k + 1] = ekf.P.copy()  #store updated estimation error covariance
+
                 meas_pts.append(z[0])
         else:
                 x_ekf[k + 1] = x_pred
+                P_hist[k + 1] = ekf.P.copy()  #store estimation error covariance
                 
+sigma_x = np.sqrt(P_hist[:, 0, 0])
+sigma_y = np.sqrt(P_hist[:, 1, 1])
+sigma_psi = np.sqrt(P_hist[:, 2, 2])
 
 meas_pts = np.array(meas_pts)
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
@@ -182,5 +196,3 @@ ax2.legend()
 
 plt.tight_layout()
 plt.savefig("plot.png")
-
-
